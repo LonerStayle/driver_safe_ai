@@ -1,0 +1,5 @@
+train: ./data/train/img
+val: ./data/val/img
+
+nc: 6
+names: ["Face", "Leye", "Reye", "Mouth", "Phone", "Cigar"]

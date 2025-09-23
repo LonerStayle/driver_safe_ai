@@ -9,3 +9,7 @@ wheels/
 # Virtual environments
 .venv
 /data
+
+dataset_with_keypoints.csv
+
+/runs

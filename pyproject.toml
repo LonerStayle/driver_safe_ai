@@ -5,8 +5,19 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.117.1",
+    "koreanize-matplotlib>=0.1.1",
+    "matplotlib>=3.10.6",
+    "mediapipe>=0.10.14",
     "numpy>=2.3.3",
     "opencv-python>=4.11.0.86",
     "pandas>=2.3.2",
+    "python-multipart>=0.0.20",
+    "scikit-learn>=1.7.2",
+    "streamlit>=1.49.1",
+    "tensorboard>=2.20.0",
+    "tensorboardx>=2.6.4",
+    "tqdm>=4.67.1",
     "ultralytics>=8.3.200",
+    "uvicorn>=0.36.0",
 ]
