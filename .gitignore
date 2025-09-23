@@ -10,6 +10,10 @@ wheels/
 .venv
 /data
 
-dataset_with_keypoints.csv
 
 /runs
+.env
+
+/polyglot-drowsy-lora
+/model
+/static
