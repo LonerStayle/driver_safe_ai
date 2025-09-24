@@ -61,11 +61,7 @@ def record_utterance_fast(
 
     # 메모리 WAV로 래핑
     buf = io.BytesIO()
-    # with wave.open(buf, 'wb') as wf:
-    #     wf.setnchannels(1)
-    #     wf.setsampwidth(2)      # int16 = 2바이트
-    #     wf.setframerate(sr)
-    #     wf.writeframes(audio_bytes)
+
     sf.write(buf, audio_np, sr, format="WAV", subtype="PCM_16")
     buf.seek(0)
     return buf

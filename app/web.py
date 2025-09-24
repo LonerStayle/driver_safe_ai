@@ -43,11 +43,6 @@ if "start_time" not in st.session_state:
 if "ws_connected" not in st.session_state:
     st.session_state["ws_connected"] = False
 
-def record_audio(duration=5, sr=16000):
-    status.info("🎤 기사님 답변을 말씀해주세요...")  # ✅ UI 메시지는 그대로 유지
-    audio = sd.rec(int(duration * sr), samplerate=sr, channels=1, dtype="float32")
-    sd.wait()
-    return audio, sr   # 파일 대신 (numpy 배열, 샘플레이트) 리턴
 
 def open_ws():
     ws = websocket.WebSocket()
@@ -143,26 +138,7 @@ if run:
                             play_obj = _play_with_simpleaudio(sound)
                             play_obj.wait_done()
 
-                            # audio_np, sr = record_audio(duration=1)
-                            # status.info("📤 STT 서버로 전송 중...")
-                        
-                            # ✅ 파일 다시 읽어서 메모리 버퍼로 변환
-                            # buf = io.BytesIO()
-                            # sf.write(buf, audio_np, sr, format="WAV")
-                            # buf.seek(0)
-
-                            # r2 = requests.post(
-                            #     STT_URL,
-                            #     files={"file": ("audio.wav", buf, "audio/wav")},
-                            #     timeout=60
-                            # )
-
-                            # 2) 기사님 답변 녹음 → STT 업로드
-                        
-                            # with open(wav_path, "rb") as f:
-                            #     r2 = requests.post(STT_URL, files={"file": f}, timeout=60)
                             session = requests.Session()  # keep-alive로 미세 지연 줄이기
-
                             status = st.empty()
                             status.info("🎤 듣는 중...")  # UI 표시 (나중에 덮어쓰기/삭제 가능)
 

@@ -64,7 +64,7 @@ def speak_tts(text: str):
     return audio
 
 def listen_stt(file_path):
-    segments, info = stt.transcribe(file_path, beam_size=5)
+    segments, _ = stt.transcribe(file_path, beam_size=5)
 
     text = ""
     for segment in segments:
