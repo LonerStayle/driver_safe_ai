@@ -9,6 +9,7 @@ from app.odd_intervention import generate_question, speak_tts, listen_stt
 from app.config import FRAME_WINDOW          
 from fastapi.responses import StreamingResponse
 import io
+from tempfile import NamedTemporaryFile
 
 # uvicorn app.fast_api:app --host 0.0.0.0 --port 8000
 app = FastAPI()
@@ -47,13 +48,25 @@ def tts_by_llm():
     return StreamingResponse(io.BytesIO(audio), media_type="audio/mpeg")
 
 # 3) STT: 기사님 답변 업로드 받아서 텍스트로 바꾸고, 유효 여부 반환
+# @app.post("/stt")
+# async def stt_to_llm(file: UploadFile = File(...)):
+#     tmp = os.path.join(STATIC_DIR, "driver_answer.wav")
+#     with open(tmp, "wb") as f:
+#         f.write(await file.read())
+
+#     answer = listen_stt(tmp)               # 사용자 함수
+#     valid = bool(answer and answer.strip())  # 비어있지 않으면 True
+
+#     return {"answer": answer, "valid": valid}
+
 @app.post("/stt")
-async def stt_to_llm(file: UploadFile = File(...)):
-    tmp = os.path.join(STATIC_DIR, "driver_answer.wav")
-    with open(tmp, "wb") as f:
-        f.write(await file.read())
-
-    answer = listen_stt(tmp)               # 사용자 함수
-    valid = bool(answer and answer.strip())  # 비어있지 않으면 True
-
-    return {"answer": answer, "valid": valid}
+async def stt_to_llm(file: UploadFile):
+    # 업로드된 파일을 임시 WAV 파일로 저장
+    with NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = tmp.name
+    
+    # 원래 함수 그대로 호출
+    text = listen_stt(tmp_path)
+    return {"answer": text}

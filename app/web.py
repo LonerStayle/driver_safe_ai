@@ -3,10 +3,11 @@ import cv2, json, time, tempfile, requests
 import numpy as np
 import sounddevice as sd
 import soundfile as sf
-import websocket
+import websocket,io
 from collections import deque
 from ultralytics import YOLO
 import mediapipe as mp
+from fast_record import record_utterance_fast
 from pydub import AudioSegment
 from pydub.playback import _play_with_simpleaudio
 
@@ -35,6 +36,7 @@ st.set_page_config(page_title="졸음운전 탐지", layout="centered")
 st.title("🚗 졸음운전 탐지 시스템")
 run = st.checkbox("실행하기")
 frame_view = st.image([])
+status = st.empty() 
 
 if "start_time" not in st.session_state:
     st.session_state["start_time"] = None  
@@ -42,12 +44,10 @@ if "ws_connected" not in st.session_state:
     st.session_state["ws_connected"] = False
 
 def record_audio(duration=5, sr=16000):
-    st.info("🎤 기사님 답변을 말씀해주세요...")
-    audio = sd.rec(int(duration * sr), samplerate=sr, channels=1, dtype="int16")
+    status.info("🎤 기사님 답변을 말씀해주세요...")  # ✅ UI 메시지는 그대로 유지
+    audio = sd.rec(int(duration * sr), samplerate=sr, channels=1, dtype="float32")
     sd.wait()
-    tmpfile = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
-    sf.write(tmpfile.name, audio, sr)
-    return tmpfile.name
+    return audio, sr   # 파일 대신 (numpy 배열, 샘플레이트) 리턴
 
 def open_ws():
     ws = websocket.WebSocket()
@@ -61,6 +61,10 @@ def close_ws(ws):
     except Exception:
         pass
     st.session_state["ws_connected"] = False
+
+#  마이크 드라이버 워밍업을 해놓고 첫 단어 잘림과 같은 방지
+with sd.RawInputStream(samplerate=16000, channels=1, dtype='int16', blocksize=480):
+    time.sleep(0.05)   
 
 st.session_state["is_pred"] = False
 if run:
@@ -120,13 +124,13 @@ if run:
                             st.session_state["start_time"] = time.time()
                         elapsed = time.time() - st.session_state["start_time"]
                         if elapsed >= 3.0 and st.session_state["is_pred"] == False:                            
-                            st.session_state["is_pred"] == True
-
+                            st.session_state["is_pred"] = True
+                            status.info("🎤 졸음이 판단되었습니다. 잠을 깨우기 위한 말을 걸 예정입니다.")
                             # 1) TTS 질문 받기 + 재생
                             response  = requests.post(TTS_URL, timeout=120)
                             if not response.ok:
-                                st.error("TTS 요청 실패")
-                                st.session_state["is_pred"] == False
+                                status.error("TTS 요청 실패")
+                                st.session_state["is_pred"] = False
                                 st.session_state["start_time"] = None    
                                 continue
                             
@@ -134,24 +138,67 @@ if run:
                             with open(audio_file, "wb") as f:
                                 f.write(response.content)
                             
+                            
                             sound = AudioSegment.from_file(audio_file, format="mp3")
                             play_obj = _play_with_simpleaudio(sound)
                             play_obj.wait_done()
 
+                            # audio_np, sr = record_audio(duration=1)
+                            # status.info("📤 STT 서버로 전송 중...")
+                        
+                            # ✅ 파일 다시 읽어서 메모리 버퍼로 변환
+                            # buf = io.BytesIO()
+                            # sf.write(buf, audio_np, sr, format="WAV")
+                            # buf.seek(0)
+
+                            # r2 = requests.post(
+                            #     STT_URL,
+                            #     files={"file": ("audio.wav", buf, "audio/wav")},
+                            #     timeout=60
+                            # )
+
                             # 2) 기사님 답변 녹음 → STT 업로드
-                            wav_path = record_audio(duration=5)
-                            with open(wav_path, "rb") as f:
-                                r2 = requests.post(STT_URL, files={"file": f}, timeout=60)
+                        
+                            # with open(wav_path, "rb") as f:
+                            #     r2 = requests.post(STT_URL, files={"file": f}, timeout=60)
+                            session = requests.Session()  # keep-alive로 미세 지연 줄이기
+
+                            status = st.empty()
+                            status.info("🎤 듣는 중...")  # UI 표시 (나중에 덮어쓰기/삭제 가능)
+
+                            # ✅ 고정 1초 기다림 없이: 말 시작→말 끝(침묵) 즉시 종료
+                            wav_buf = record_utterance_fast(
+                                sr=16000,
+                                frame_ms=30,
+                                pre_roll_ms=150,
+                                silence_ms=250,
+                                max_seconds=2.5,
+                                vad_level=2
+                            )
+
+                            wav_buf.seek(0)  # 꼭 필요!
+                            status.info("📤 STT 전송 중...")
+                            r2 = session.post(
+                                STT_URL,
+                                files={"file": ("mic.wav", wav_buf, "audio/wav")},  # mic.wav 확장자 꼭 필요
+                                timeout=60
+                            )
 
                             if r2.ok:
                                 d2 = r2.json()
-                                st.info(f"🗣️ STT 결과: {d2.get('answer','')} (유효={d2.get('valid')})")
+                                status.info(f"🗣️ STT 결과: {d2.get('answer','')} (대답이 완료되었습니다. 곧 다시 측정이 시작됩니다.))")
                             else:
-                                st.error("STT 요청 실패")
+                                status.error("STT 요청 실패")
 
-                            # 3) 타이머 초기화 
-                            st.session_state["is_pred"] == False
+                            # 3) 타이머 초기화
+                            
+                            # st.rerun()
+                            st.session_state["is_pred"] = False
                             st.session_state["start_time"] = None
+                            
+                            time.sleep(3)
+                            status.empty()
+                        
                     else:
                         st.session_state["start_time"] = None
 

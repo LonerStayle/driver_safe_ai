@@ -10,6 +10,7 @@ dependencies = [
     "datasets>=4.1.1",
     "elevenlabs>=2.16.0",
     "fastapi>=0.117.1",
+    "faster-whisper>=1.2.0",
     "koreanize-matplotlib>=0.1.1",
     "librosa==0.10.1",
     "matplotlib>=3.10.6",
@@ -30,5 +31,6 @@ dependencies = [
     "transformers>=4.56.2",
     "ultralytics>=8.3.200",
     "uvicorn>=0.36.0",
+    "webrtcvad>=2.0.10",
     "websockets>=15.0.1",
 ]

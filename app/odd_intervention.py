@@ -6,6 +6,7 @@ from TTS.api import TTS
 from elevenlabs.client import ElevenLabs
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from faster_whisper import WhisperModel
 from dotenv  import load_dotenv
 load_dotenv()
 
@@ -29,7 +30,8 @@ model.eval()
 #LLM, STT
 llm = pipeline("text-generation", model=LLM_MODEL, device=0 if DEVICE=="cuda" else -1)
 tts = ElevenLabs(api_key=os.getenv("ELEVENLABS_API_KEY"))
-stt = pipeline("automatic-speech-recognition", model=STT_MODEL, device=0 if DEVICE=="cuda" else -1)
+stt = WhisperModel("small", device="cuda", compute_type="float16")
+
 
 #  메모리 부족시 사용 taskkill /F /IM python.exe
 def generate_question():
@@ -62,5 +64,10 @@ def speak_tts(text: str):
     return audio
 
 def listen_stt(file_path):
-    result = stt(file_path)
-    return result["text"]
+    segments, info = stt.transcribe(file_path, beam_size=5)
+
+    text = ""
+    for segment in segments:
+        text += segment.text.strip() + " "
+
+    return text.strip()
